@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>レッスン予約｜EIデジタルデッサンアカデミー</title>
+<script>
+/* ===== 接続先（設定済み） ===== */
+const CONFIG = {
+  LIFF_ID: '2009196152-FP5GX157',      // 例: 1234567890-AbcdEfgh
+  API_URL: 'https://script.google.com/macros/s/AKfycbw-iBLPfPgsXzaw-m_bMcVOb4dK0_wChCrYVbL2mSesTSZ9iPnCsFtZfNV65xfbfQgB2Q/exec', // 例: https://script.google.com/macros/s/.../exec
+};
+/* ============================================ */
+</script>
+<style>
+:root{color-scheme:light;--paper:#f4f5f4;--card:#fff;--ink:#26292d;--mid:#5f666d;--line:#d9dcdd;--faint:#a3a9ae;--blue:#1f6796;--wash:#e3eff6;--red:#ad3a2c}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.6 "Hiragino Sans","Noto Sans JP","Yu Gothic UI",sans-serif;font-feature-settings:"palt"}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;touch-action:manipulation}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.wrap{max-width:480px;margin:0 auto;padding:16px 16px calc(32px + env(safe-area-inset-bottom))}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px}
+header p{margin:0;font-size:12px;color:var(--mid)}
+h1{margin:0;font-size:21px;line-height:1.35}
+h2{margin:0;font-size:17px}
+.link{background:none;border:0;padding:10px 0;color:var(--blue);font-size:14px;white-space:nowrap}
+.btn{display:block;width:100%;min-height:50px;padding:10px 16px;border:1px solid var(--ink);border-radius:6px;background:var(--card);font-weight:600}
+.btn.main{background:var(--ink);color:#fff}
+.btn.danger{border-color:var(--red);color:var(--red)}
+.btn:disabled{opacity:.45}
+.btn+.btn{margin-top:10px}
+.nav{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.nav h2{font-size:22px;font-variant-numeric:tabular-nums}
+.nav button{width:46px;height:46px;border:1px solid var(--line);border-radius:6px;background:var(--card);font-size:20px;line-height:1}
+.nav button:disabled{opacity:.3}
+.quota{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:8px}
+.q{min-height:74px;padding:8px 10px;border:1px dashed var(--faint);border-radius:6px;background:none;text-align:left;font-size:13px;line-height:1.45;color:var(--mid)}
+.q b{display:block;font-size:13px;font-weight:600}
+.q.on{border:1px solid var(--blue);background:var(--wash);color:var(--ink)}
+.q.on b{color:var(--blue)}
+.note{margin:0 0 16px;font-size:14px;color:var(--mid)}
+.move{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:12px;justify-content:space-between;margin:0 -16px 16px;padding:10px 16px;background:var(--blue);color:#fff;font-size:14px;line-height:1.5}
+.move button{flex:none;min-height:44px;padding:0 14px;border:1px solid #fff;border-radius:6px;background:none;color:#fff}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);background:var(--card);border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.cal span{padding:6px 0;text-align:center;font-size:12px;color:var(--mid);border-bottom:1px solid var(--line)}
+.d{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:58px;padding:4px 0;border:0;border-radius:0;background:none;font-size:17px;line-height:1.25;font-variant-numeric:tabular-nums}
+.d small{font-size:11px;font-weight:600;color:var(--blue);white-space:nowrap}
+.d:disabled{color:var(--faint);cursor:default}
+.d:disabled small{color:var(--mid);font-weight:400}
+.d.mine{background:var(--wash);box-shadow:inset 0 0 0 2px var(--blue)}
+.d.today{text-decoration:underline;text-underline-offset:4px}
+.legend{margin:10px 0 0;font-size:12px;color:var(--mid)}
+dialog{width:100%;max-width:480px;max-height:88vh;margin:auto auto 0;padding:22px 18px calc(20px + env(safe-area-inset-bottom));border:0;border-radius:14px 14px 0 0;background:var(--card);color:var(--ink);overflow:auto}
+dialog::backdrop{background:rgba(20,24,28,.5)}
+dialog h2{margin-bottom:12px;font-size:19px}
+dialog p{margin:0 0 14px}
+.when{font-size:18px;font-weight:600;line-height:1.5}
+.slot{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:58px;margin-bottom:8px;padding:8px 14px;border:1px solid var(--ink);border-radius:6px;background:var(--card);font-variant-numeric:tabular-nums}
+.slot strong{font-size:17px}
+.slot em{display:flex;align-items:center;gap:10px;font-style:normal;font-size:13px;white-space:nowrap}
+.slot:disabled{border-color:var(--line);color:var(--faint)}
+.slot.mine{border-color:var(--blue);background:var(--wash)}
+/* 席を鉛筆の線で表す：濃い線＝空き、薄い線＝予約済み */
+.seats{display:flex;gap:3px}
+.seats i{width:3px;height:18px;border-radius:2px;background:var(--line);transform:rotate(14deg)}
+.seats i.free{background:var(--blue)}
+.tip{padding:10px 12px;border-radius:6px;background:var(--wash);font-size:15px}
+label.f{display:block;margin-bottom:18px;font-size:14px;font-weight:600}
+label.f input{display:block;width:100%;height:50px;margin-top:6px;padding:0 12px;border:1px solid var(--mid);border-radius:6px;background:var(--card);font-size:16px;font-weight:400}
+fieldset{margin:0 0 18px;padding:0;border:0}
+legend{margin-bottom:6px;padding:0;font-size:14px;font-weight:600}
+.opt{display:flex;align-items:center;gap:10px;min-height:50px;margin-bottom:8px;padding:8px 12px;border:1px solid var(--line);border-radius:6px;background:var(--card);font-size:15px}
+.opt:has(input:checked){border-color:var(--blue);background:var(--wash)}
+.opt input{width:20px;height:20px;accent-color:var(--blue)}
+.err{color:var(--red);font-size:14px;font-weight:600}
+.busy{position:fixed;inset:0;z-index:9;display:grid;place-items:center;background:rgba(244,245,244,.75);font-weight:600}
+.busy[hidden],[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main class="wrap" id="app"><p class="note">読み込んでいます…</p></main>
+<dialog id="dlg"></dialog>
+<script>
+(function () {
+  'use strict';
+  const W = ['日', '月', '火', '水', '木', '金', '土'];
+  const app = document.getElementById('app'), dlg = document.getElementById('dlg');
+  let S = null, ym = '', moving = null, busy = false, lineName = '';
+
+  /* ---------- 小さな道具 ---------- */
+  function h(tag, attrs, ...kids) {
+    const el = document.createElement(tag);
+    for (const k in attrs || {}) {
+      const v = attrs[k];
+      if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
+      else if (v === true) el.setAttribute(k, '');
+      else if (v !== false && v != null) el.setAttribute(k, v);
+    }
+    kids.flat().forEach(k => { if (k != null && k !== false) el.append(k); });
+    return el;
+  }
+  const dow = d => new Date(d + 'T00:00:00Z').getUTCDay();
+  const day = d => Number(d.slice(5, 7)) + '月' + Number(d.slice(8)) + '日（' + W[dow(d)] + '）';
+  const mon = m => Number(m.slice(5, 7)) + '月';
+  const when = b => day(b.date) + ' ' + b.start + '〜' + b.end;
+  const addM = (m, n) => new Date(Date.UTC(+m.slice(0, 4), +m.slice(5, 7) - 1 + n, 1)).toISOString().slice(0, 7);
+  const own = (d, s) => S.bookings.find(b => b.date === d && (!s || b.start === s));
+
+  /* ---------- 通信 ---------- */
+  async function realCall(action, payload) {
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), 45000);
+    try {
+      const r = await fetch(CONFIG.API_URL, {
+        method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, signal: ctl.signal,
+        body: JSON.stringify({ token: liff.getAccessToken(), action, payload }),
+      });
+      return await r.json();
+    } catch (e) {
+      return { ok: false, code: 'NET', message: '通信できませんでした。予約の状況を確認してから、もう一度お試しください。' };
+    } finally { clearTimeout(timer); }
+  }
+  const call = window.DEMO_CALL || realCall;
+
+  async function run(action, payload) {
+    if (busy) return null;
+    busy = true;
+    const cover = h('div', { class: 'busy', role: 'status' }, action === 'init' ? '読み込んでいます…' : '送信しています…');
+    (dlg.open ? dlg : document.body).append(cover);
+    let r = await call(action, payload);
+    // 途中で通信が切れても、予約が入ったかどうかを最新の状態で見せる
+    if (!r.ok && action !== 'init' && action !== 'register') {
+      const again = await call('init');
+      if (again.ok) S = again.data.state;
+    }
+    cover.remove();
+    busy = false;
+    if (r.ok) { S = r.data.state; return r.data.result; }
+    if (action === 'register') throw new Error(r.message);
+    if (S) render();
+    sheet('確認してください', h('p', {}, r.message), h('button', { class: 'btn main', onclick: action === 'init' ? () => location.reload() : close }, action === 'init' ? 'もう一度読み込む' : '閉じる'));
+    return null;
+  }
+
+  /* ---------- 下から出るシート ---------- */
+  function sheet(title, ...kids) {
+    dlg.replaceChildren(h('h2', { tabindex: '-1' }, title), ...kids.flat().filter(Boolean));
+    if (!dlg.open) dlg.showModal();
+    dlg.scrollTop = 0;
+    dlg.querySelector('h2').focus({ preventScroll: true });
+  }
+  function close() { if (dlg.open) dlg.close(); }
+  dlg.addEventListener('click', e => { if (e.target === dlg && !busy) close(); });
+  dlg.addEventListener('cancel', e => { if (busy) e.preventDefault(); });
+
+  function contactButton() {
+    return h('button', { class: 'btn', onclick() {
+      if (!window.DEMO_CALL && liff.isInClient()) liff.closeWindow(); // トーク画面に戻る
+      else window.open(S.contact, '_blank', 'noopener');
+    } }, 'LINEで問い合わせる');
+  }
+
+  /* ---------- 登録 ---------- */
+  function form(first) {
+    const u = S.user || { name: lineName, email: '', notify: null };
+    const name = h('input', { name: 'name', value: u.name, autocomplete: 'name', maxlength: '40', required: true });
+    const email = h('input', { name: 'email', type: 'email', value: u.email, autocomplete: 'email', inputmode: 'email' });
+    const yes = h('input', { type: 'radio', name: 'notify', checked: u.notify !== false });
+    const no = h('input', { type: 'radio', name: 'notify', checked: u.notify === false });
+    const mailBox = h('label', { class: 'f' }, 'メールアドレス', email);
+    const tip = h('p', { class: 'tip' }, S.notice);
+    const err = h('p', { class: 'err', role: 'alert' });
+    const flip = () => { mailBox.hidden = no.checked; tip.hidden = !no.checked; err.textContent = ''; };
+    yes.addEventListener('change', flip); no.addEventListener('change', flip); flip();
+    return h('form', { novalidate: true, async onsubmit(e) {
+      e.preventDefault();
+      err.textContent = '';
+      try {
+        if (!await run('register', { name: name.value, email: email.value, notify: yes.checked })) return;
+        close(); render();
+      } catch (x) { err.textContent = x.message; }
+    } },
+      h('label', { class: 'f' }, 'お名前', name),
+      h('fieldset', {}, h('legend', {}, '予約したときのメール通知'),
+        h('label', { class: 'opt' }, yes, '受け取る'), h('label', { class: 'opt' }, no, '受け取らない')),
+      mailBox, tip, err,
+      h('button', { class: 'btn main' }, first ? '登録して予約に進む' : '保存する'),
+      !first && h('button', { class: 'btn', type: 'button', onclick: close }, '閉じる'));
+  }
+
+  /* ---------- メイン画面 ---------- */
+  function head(right) {
+    return h('header', {}, h('div', {}, h('p', {}, S.academy), h('h1', {}, 'レッスン予約')), right);
+  }
+
+  function render() {
+    if (!S.user) return app.replaceChildren(head(), h('p', { class: 'note' }, '最初の1回だけ、お名前と通知の受け取り方を登録してください。次回からはすぐにカレンダーが開きます。'), form(true));
+    const edit = h('button', { class: 'link', onclick: () => sheet('登録情報', form(false)) }, '登録情報');
+    if (!S.days) return app.replaceChildren(head(edit), h('p', {}, '登録ありがとうございます。教室で確認が済むと、ここから予約できるようになります。'), contactButton());
+
+    const min = S.today.slice(0, 7);
+    if (!ym) ym = min;
+    const until = moving ? moving.until : S.bookUntil;
+    const max = until.slice(0, 7);
+    if (ym > max) ym = max;
+
+    app.replaceChildren(...[
+      head(edit),
+      moving && h('div', { class: 'move', role: 'status' }, h('div', {}, when(moving) + ' の振替先を選んでください。' + day(until) + 'まで選べます。'),
+        h('button', { onclick() { moving = null; render(); } }, 'やめる')),
+      h('div', { class: 'nav' },
+        h('button', { 'aria-label': '前の月', disabled: ym <= min, onclick() { ym = addM(ym, -1); render(); } }, '‹'),
+        h('h2', {}, Number(ym.slice(0, 4)) + '年' + mon(ym)),
+        h('button', { 'aria-label': '次の月', disabled: ym >= max, onclick() { ym = addM(ym, 1); render(); } }, '›')),
+      ...(moving ? [] : quota()),
+      calendar(until),
+      !moving && h('p', { class: 'legend' }, (S.bookDays ? '予約はレッスンの' + S.bookDays + '日前まで、' : '予約と') + '振替・キャンセルは開始の直前までできます。'),
+      h('p', { class: 'legend' }, '「残」は空席が少ない日、「満」は満席、「休」は教室の都合でお休みです。'),
+      !moving && !S.user.notify && h('p', { class: 'tip', style: 'margin:16px 0 10px' }, S.notice),
+      !moving && !S.user.notify && contactButton(),
+    ].filter(Boolean));
+  }
+
+  function quota() {
+    const list = S.bookings.filter(b => b.month === ym);
+    const left = Math.max(0, S.limit - list.length);
+    const boxes = [];
+    for (let i = 0; i < Math.max(S.limit, list.length); i++) {
+      const b = list[i];
+      boxes.push(b ? h('button', { class: 'q on', onclick: () => detail(b) }, h('b', {}, (i + 1) + '回目' + (b.moved ? '・振替' : '')),
+        Number(b.date.slice(5, 7)) + '/' + Number(b.date.slice(8)) + '（' + W[dow(b.date)] + '）', h('br'), b.start + '〜')
+        : h('div', { class: 'q' }, h('b', {}, (i + 1) + '回目'), '未予約'));
+    }
+    return [h('div', { class: 'quota' }, boxes),
+      h('p', { class: 'note' }, left ? mon(ym) + 'はあと' + left + '回予約できます。日付をタップしてください。' : mon(ym) + 'の予約は' + S.limit + '回すべて入っています。')];
+  }
+
+  function calendar(until) {
+    const cells = W.map(w => h('span', {}, w));
+    for (let i = dow(ym + '-01'); i > 0; i--) cells.push(h('div'));
+    const n = new Date(Date.UTC(+ym.slice(0, 4), +ym.slice(5, 7), 0)).getUTCDate();
+    for (let i = 1; i <= n; i++) {
+      const d = ym + '-' + String(i).padStart(2, '0');
+      const slots = d <= until && S.days[d] || [];
+      const mine = own(d);
+      const open = slots.filter(s => s.status === 'open' && !(moving ? s.lateMove : s.late) && !own(d, s.start));
+      const left = open.reduce((a, s) => a + s.left, 0);
+      let text = '';
+      if (mine && !moving) text = mine.nth + '回目';
+      else if (open.length) text = left <= 3 ? '残' + left : '空き';
+      else if (slots.length) text = slots.some(s => s.status === 'open' && !own(d, s.start)) ? '締切' : slots.some(s => s.status === 'full') ? '満' : slots.some(s => own(d, s.start)) ? '予約済' : '休';
+      const can = open.length > 0 || (mine && !moving);
+      cells.push(h('button', { class: 'd' + (mine ? ' mine' : '') + (d === S.today ? ' today' : ''), disabled: !can,
+        'aria-label': day(d) + ' ' + (text || '予約できません'), onclick: () => pick(d, slots, open, mine) }, String(i), h('small', {}, text || '\u00a0')));
+    }
+    return h('div', { class: 'cal' }, cells);
+  }
+
+  /* ---------- 日付をタップ ---------- */
+  function pick(d, slots, open, mine) {
+    if (mine && !moving && !open.length) return detail(mine);
+    // 1日1コマだけの日は、時間を選ばずにそのまま予約する
+    if (!mine && slots.length === 1) return choose(d, slots[0]);
+    const full = !moving && S.bookings.filter(b => b.month === d.slice(0, 7)).length >= S.limit;
+    sheet(day(d), h('p', {}, moving ? '振替先の時間を選んでください。' : full ? mon(d) + 'の予約は' + S.limit + '回すべて入っています。日を変えたいときは振替をお使いください。' : '時間をタップすると予約できます。'),
+      slots.map(s => {
+        const b = own(d, s.start);
+        const seats = h('span', { class: 'seats', 'aria-hidden': 'true' }, Array.from({ length: s.cap }, (_, i) => h('i', { class: i < s.left ? 'free' : '' })));
+        const late = (moving ? s.lateMove : s.late) && s.status === 'open';
+        const label = b ? '予約済み・' + b.nth + '回目' : s.status === 'closed' ? '休み' : s.status === 'full' ? '満席' : late ? '受付終了' : '残り' + s.left + '席';
+        return h('button', { class: 'slot' + (b ? ' mine' : ''), disabled: b ? !!moving : s.status !== 'open' || full || late, onclick: () => b ? detail(b) : choose(d, s) },
+          h('strong', {}, s.start + '〜' + s.end), h('em', {}, label, !b && s.status === 'open' && !late && seats));
+      }),
+      h('button', { class: 'btn', onclick: close }, '閉じる'));
+  }
+
+  function choose(d, s) {
+    if (!moving) return book(d, s);
+    const from = moving, to = { date: d, start: s.start, end: s.end };
+    sheet('振替の確認', h('p', {}, '変更前', h('br'), h('span', { class: 'when' }, when(from))), h('p', {}, '変更後', h('br'), h('span', { class: 'when' }, when(to))),
+      h('button', { class: 'btn main', async onclick() {
+        const r = await run('reschedule', { id: from.id, date: d, start: s.start });
+        if (r) { moving = null; ym = S.today.slice(0, 7) > from.month ? S.today.slice(0, 7) : from.month; done(r, '振り替えました'); }
+      } }, 'この日時に振り替える'), h('button', { class: 'btn', onclick: close }, '戻る'));
+  }
+
+  async function book(d, s) {
+    const r = await run('book', { date: d, start: s.start });
+    if (r) done(r, '予約が完了しました');
+  }
+
+  function done(r, title) {
+    render();
+    const b = S.bookings.find(x => x.id === r.id);
+    sheet(title, b && h('p', {}, h('span', { class: 'when' }, when(b)), h('br'), mon(b.month) + 'の' + b.nth + '回目の予約です。'), after(r),
+      !S.user.notify && contactButton(), h('button', { class: 'btn main', onclick: close }, '閉じる'));
+  }
+  function after(r) {
+    return h('p', { class: 'tip' }, !S.user.notify ? S.notice : r.mailed ? S.user.email + ' に確認メールを送りました。' : '確認メールは送れませんでしたが、手続きは完了しています。');
+  }
+
+  /* ---------- 予約の詳細 ---------- */
+  function detail(b) {
+    sheet(mon(b.month) + 'の' + b.nth + '回目', h('p', { class: 'when' }, when(b)),
+      b.canChange ? h('p', {}, '振替は' + day(b.until) + 'までの日に変更できます。') : h('p', {}, 'キャンセル・振替の締切を過ぎています。変更は教室へお問合せください。'),
+      b.canChange && h('button', { class: 'btn main', onclick() { moving = b; ym = b.date.slice(0, 7); close(); render(); scrollTo(0, 0); } }, '別の日に振り替える'),
+      b.canChange && h('button', { class: 'btn danger', onclick: () => askCancel(b) }, '予約をキャンセルする'),
+      !b.canChange && contactButton(),
+      h('button', { class: 'btn', onclick: close }, '閉じる'));
+  }
+
+  function askCancel(b) {
+    sheet('この予約をキャンセルしますか？', h('p', { class: 'when' }, when(b)), h('p', {}, 'キャンセルすると席は空き、' + mon(b.month) + 'の予約できる回数が1回戻ります。'),
+      h('button', { class: 'btn danger', async onclick() {
+        const r = await run('cancel', { id: b.id });
+        if (!r) return;
+        render();
+        sheet('キャンセルしました', h('p', { class: 'when' }, when(b)), S.user.notify && after(r), h('button', { class: 'btn main', onclick: close }, '閉じる'));
+      } }, 'キャンセルする'), h('button', { class: 'btn', onclick: close }, '予約を残す'));
+  }
+
+  /* ---------- 開始 ---------- */
+  function loadLiff() {
+    return new Promise((ok, ng) => {
+      document.head.append(h('script', { src: 'https://static.line-scdn.net/liff/edge/2/sdk.js', onload: ok, onerror: ng }));
+    });
+  }
+  (async function start() {
+    try {
+      if (!window.DEMO_CALL) {
+        await loadLiff();
+        await liff.init({ liffId: CONFIG.LIFF_ID });
+        if (!liff.isLoggedIn()) return liff.login({ redirectUri: location.href });
+        lineName = (await liff.getProfile().catch(() => ({}))).displayName || '';
+      }
+      if (await run('init')) render();
+    } catch (e) {
+      console.error(e);
+      app.replaceChildren(h('p', {}, 'LINEとの接続に失敗しました。LINEのメニューから開き直してください。'), h('button', { class: 'btn main', onclick: () => location.reload() }, 'もう一度読み込む'));
+    }
+  })();
+})();
+</script>
+</body>
+</html>
