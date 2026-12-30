@@ -76,6 +76,18 @@ legend{margin-bottom:6px;padding:0;font-size:14px;font-weight:600}
 .opt:has(input:checked){border-color:var(--blue);background:var(--wash)}
 .opt input{width:20px;height:20px;accent-color:var(--blue)}
 .err{color:var(--red);font-size:14px;font-weight:600}
+.staff{margin-bottom:16px;border-color:var(--blue);color:var(--blue)}
+.staffbar{margin:-16px -16px 16px;padding:14px 16px 6px;background:var(--ink);color:#fff}
+.staffbar p{margin:0;font-size:12px;opacity:.85}
+.staffbar h1{overflow-wrap:anywhere}
+.staffbar .row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.staffbar label{flex:none;font-size:12px}
+.staffbar select{display:block;height:44px;padding:0 10px;border:1px solid #fff;border-radius:6px;background:#fff;color:var(--ink);font-size:16px}
+.staffbar button{min-height:44px;padding:0;border:0;background:none;color:#fff;font-size:14px;text-decoration:underline;text-underline-offset:3px}
+.person{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:58px;margin-bottom:8px;padding:8px 14px;border:1px solid var(--line);border-radius:6px;background:var(--card);text-align:left}
+.person strong{overflow-wrap:anywhere}
+.person small{margin-left:8px;color:var(--mid);font-weight:400}
+.person span{flex:none;font-size:12px;color:var(--mid);font-variant-numeric:tabular-nums}
 .busy{position:fixed;inset:0;z-index:9;display:grid;place-items:center;background:rgba(244,245,244,.75);font-weight:600}
 .busy[hidden],[hidden]{display:none!important}
 </style>
@@ -88,7 +100,7 @@ legend{margin-bottom:6px;padding:0;font-size:14px;font-weight:600}
   'use strict';
   const W = ['日', '月', '火', '水', '木', '金', '土'];
   const app = document.getElementById('app'), dlg = document.getElementById('dlg');
-  let S = null, ym = '', moving = null, busy = false, lineName = '';
+  let as = null, S = null, ym = '', moving = null, busy = false, lineName = '';
 
   /* ---------- 小さな道具 ---------- */
   function h(tag, attrs, ...kids) {
@@ -116,7 +128,7 @@ legend{margin-bottom:6px;padding:0;font-size:14px;font-weight:600}
     try {
       const r = await fetch(CONFIG.API_URL, {
         method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, signal: ctl.signal,
-        body: JSON.stringify({ token: liff.getAccessToken(), action, payload }),
+        body: JSON.stringify({ token: liff.getAccessToken(), action, payload: payload || {} }),
       });
       return await r.json();
     } catch (e) {
@@ -127,19 +139,20 @@ legend{margin-bottom:6px;padding:0;font-size:14px;font-weight:600}
 
   async function run(action, payload) {
     if (busy) return null;
+    payload = Object.assign(as ? { as } : {}, payload);
     busy = true;
-    const cover = h('div', { class: 'busy', role: 'status' }, action === 'init' ? '読み込んでいます…' : '送信しています…');
+    const cover = h('div', { class: 'busy', role: 'status' }, action === 'init' || action === 'students' ? '読み込んでいます…' : '送信しています…');
     (dlg.open ? dlg : document.body).append(cover);
     let r = await call(action, payload);
     // 途中で通信が切れても、予約が入ったかどうかを最新の状態で見せる
-    if (!r.ok && action !== 'init' && action !== 'register') {
-      const again = await call('init');
+    if (!r.ok && ['book', 'cancel', 'reschedule', 'setLimit'].includes(action)) {
+      const again = await call('init', as ? { as } : {});
       if (again.ok) S = again.data.state;
     }
     cover.remove();
     busy = false;
     if (r.ok) { S = r.data.state; return r.data.result; }
-    if (action === 'register') throw new Error(r.message);
+    if (action === 'register' || action === 'addStudent') throw new Error(r.message);
     if (S) render();
     sheet('確認してください', h('p', {}, r.message), h('button', { class: 'btn main', onclick: action === 'init' ? () => location.reload() : close }, action === 'init' ? 'もう一度読み込む' : '閉じる'));
     return null;
@@ -168,13 +181,11 @@ legend{margin-bottom:6px;padding:0;font-size:14px;font-weight:600}
     const u = S.user || { name: lineName, email: '', notify: null };
     const name = h('input', { name: 'name', value: u.name, autocomplete: 'name', maxlength: '40', required: true });
     const email = h('input', { name: 'email', type: 'email', value: u.email, autocomplete: 'email', inputmode: 'email' });
-    const yes = h('input', { type: 'radio', name: 'notify', checked: u.notify !== false });
-    const no = h('input', { type: 'radio', name: 'notify', checked: u.notify === false });
+    const yes = h('input', { type: 'checkbox', name: 'notify', checked: u.notify === true });
     const mailBox = h('label', { class: 'f' }, 'メールアドレス', email);
-    const tip = h('p', { class: 'tip' }, S.notice);
     const err = h('p', { class: 'err', role: 'alert' });
-    const flip = () => { mailBox.hidden = no.checked; tip.hidden = !first || !no.checked; err.textContent = ''; };
-    yes.addEventListener('change', flip); no.addEventListener('change', flip); flip();
+    const flip = () => { mailBox.hidden = !yes.checked; err.textContent = ''; };
+    yes.addEventListener('change', flip); flip();
     return h('form', { novalidate: true, async onsubmit(e) {
       e.preventDefault();
       err.textContent = '';
@@ -184,9 +195,8 @@ legend{margin-bottom:6px;padding:0;font-size:14px;font-weight:600}
       } catch (x) { err.textContent = x.message; }
     } },
       h('label', { class: 'f' }, 'お名前', name),
-      h('fieldset', {}, h('legend', {}, '予約したときのメール通知'),
-        h('label', { class: 'opt' }, yes, '受け取る'), h('label', { class: 'opt' }, no, '受け取らない')),
-      mailBox, tip, err,
+      !first && h('label', { class: 'opt', style: 'margin-bottom:18px' }, yes, '予約完了の通知をメールで受け取る'),
+      !first && mailBox, first && h('p', { class: 'tip' }, S.notice), err,
       h('button', { class: 'btn main' }, first ? '登録して予約に進む' : '保存する'),
       !first && h('button', { class: 'btn', type: 'button', onclick: close }, '閉じる'));
   }
@@ -197,8 +207,8 @@ legend{margin-bottom:6px;padding:0;font-size:14px;font-weight:600}
   }
 
   function render() {
-    if (!S.user) return app.replaceChildren(head(), h('p', { class: 'note' }, '最初の1回だけ、お名前と通知の受け取り方を登録してください。次回からはすぐにカレンダーが開きます。'), form(true));
-    const edit = h('button', { class: 'link', onclick: () => sheet('名前・通知の変更', form(false)) }, '名前・通知を変更');
+    if (!S.user) return app.replaceChildren(head(), h('p', { class: 'note' }, '最初の1回だけ、お名前を登録してください。次回からはすぐにカレンダーが開きます。'), form(true));
+    const edit = !as && h('button', { class: 'link', onclick: () => sheet('名前・通知の変更', form(false)) }, '名前・通知を変更');
     if (!S.days) return app.replaceChildren(head(edit), h('p', {}, '登録ありがとうございます。教室で確認が済むと、ここから予約できるようになります。'), contactButton());
 
     const min = S.today.slice(0, 7);
@@ -208,7 +218,8 @@ legend{margin-bottom:6px;padding:0;font-size:14px;font-weight:600}
     if (ym > max) ym = max;
 
     app.replaceChildren(...[
-      head(edit),
+      as ? staffBar() : head(edit),
+      S.admin && h('button', { class: 'btn staff', onclick: openStudents }, '教室用：生徒の予約を入れる'),
       moving && h('div', { class: 'move', role: 'status' }, h('div', {}, when(moving) + ' の振替先を選んでください。' + day(until) + 'まで選べます。'),
         h('button', { onclick() { moving = null; render(); } }, 'やめる')),
       h('div', { class: 'nav' },
@@ -217,9 +228,62 @@ legend{margin-bottom:6px;padding:0;font-size:14px;font-weight:600}
         h('button', { 'aria-label': '次の月', disabled: ym >= max, onclick() { ym = addM(ym, 1); render(); } }, '›')),
       ...(moving ? [] : quota()),
       calendar(until),
-      !moving && h('p', { class: 'legend' }, (S.bookDays ? '予約はレッスンの' + S.bookDays + '日前まで、' : '予約と') + '振替・キャンセルは開始の直前までできます。'),
+      !moving && as && h('p', { class: 'legend' }, '教室用では、締切を過ぎた当日・翌日の枠にも予約できます。満席と休みの枠には入れられません。'),
+      !moving && !as && h('p', { class: 'legend' }, (S.bookDays ? '予約はレッスンの' + S.bookDays + '日前まで、' : '予約と') + '振替・キャンセルは開始の直前までできます。'),
       h('p', { class: 'legend' }, '「残」は空席が少ない日、「満」は満席、「休」は教室の都合でお休みです。'),
+      !moving && !as && !S.user.notify && h('button', { class: 'link', onclick: () => sheet('名前・通知の変更', form(false)) }, '予約完了の通知をメールで受け取る'),
     ].filter(Boolean));
+  }
+
+  /* ---------- 教室用モード ---------- */
+  function staffBar() {
+    const max = Math.max(12, S.limit);
+    return h('div', { class: 'staffbar' }, h('p', {}, '教室用の画面'),
+      h('div', { class: 'row' }, h('h1', {}, S.user.name + ' さん'),
+        h('label', {}, '月の回数', h('select', { async onchange(e) { await run('setLimit', { limit: Number(e.target.value) }); render(); } },
+          Array.from({ length: max }, (_, i) => h('option', { value: String(i + 1), selected: i + 1 === S.limit }, (i + 1) + '回'))))),
+      h('button', { onclick: openStudents }, '‹ 生徒を選び直す'));
+  }
+
+  async function openStudents() {
+    as = null; moving = null; close();
+    const r = await run('students');
+    if (r) studentList(r.students); else if (S) render();
+  }
+
+  async function openAs(id) {
+    as = id; ym = '';
+    if (!await run('init')) { as = null; return; }
+    close(); render(); scrollTo(0, 0);
+  }
+
+  function studentList(all) {
+    const box = h('div');
+    const q = h('input', { type: 'search', placeholder: '名前で探す', 'aria-label': '名前で探す', oninput: draw });
+    function draw() {
+      const key = q.value.replace(/\s/g, '');
+      const list = all.filter(s => s.name.replace(/\s/g, '').includes(key));
+      box.replaceChildren(...(list.length ? list.map(s => h('button', { class: 'person', onclick: () => openAs(s.id) },
+        h('strong', {}, s.name + ' さん', !s.line && h('small', {}, 'LINEなし')),
+        h('span', {}, s.counts.map(c => mon(c.month) + ' ' + c.n + '/' + s.limit + '回').join('　')))) : [h('p', { class: 'note' }, '見つかりません。下のボタンから追加できます。')]));
+    }
+    draw();
+    app.replaceChildren(
+      h('div', { class: 'staffbar' }, h('p', {}, '教室用の画面'), h('h1', {}, 'どの生徒の予約ですか？'),
+        h('button', { async onclick() { if (await run('init')) { ym = ''; render(); } } }, '‹ 自分の画面に戻る')),
+      h('label', { class: 'f' }, q), box,
+      h('button', { class: 'btn', style: 'margin-top:16px', onclick: addForm }, '＋ LINEを使わない生徒を追加'));
+    scrollTo(0, 0);
+  }
+
+  function addForm() {
+    const name = h('input', { maxlength: '40', required: true });
+    const err = h('p', { class: 'err', role: 'alert' });
+    sheet('LINEを使わない生徒を追加', h('form', { novalidate: true, async onsubmit(e) {
+      e.preventDefault(); err.textContent = '';
+      try { const r = await run('addStudent', { name: name.value }); if (r) await openAs(r.id); } catch (x) { err.textContent = x.message; }
+    } }, h('label', { class: 'f' }, 'お名前', name), h('p', { class: 'note' }, 'LINEを使う生徒は、ご本人に一度予約画面を開いて登録してもらってください。'), err,
+      h('button', { class: 'btn main' }, '追加して予約に進む'), h('button', { class: 'btn', type: 'button', onclick: close }, '閉じる')));
   }
 
   function quota() {
