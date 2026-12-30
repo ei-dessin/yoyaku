@@ -23,7 +23,7 @@ button{cursor:pointer;touch-action:manipulation}
 :focus-visible{outline:3px solid var(--blue);outline-offset:2px}
 .wrap{max-width:480px;margin:0 auto;padding:16px 16px calc(32px + env(safe-area-inset-bottom))}
 header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px}
-header p{margin:0;font-size:12px;color:var(--mid)}
+header p{margin:0;font-size:12px;color:var(--mid);overflow-wrap:anywhere}
 h1{margin:0;font-size:21px;line-height:1.35}
 h2{margin:0;font-size:17px}
 .link{background:none;border:0;padding:10px 0;color:var(--blue);font-size:14px;white-space:nowrap}
@@ -173,7 +173,7 @@ legend{margin-bottom:6px;padding:0;font-size:14px;font-weight:600}
     const mailBox = h('label', { class: 'f' }, 'メールアドレス', email);
     const tip = h('p', { class: 'tip' }, S.notice);
     const err = h('p', { class: 'err', role: 'alert' });
-    const flip = () => { mailBox.hidden = no.checked; tip.hidden = !no.checked; err.textContent = ''; };
+    const flip = () => { mailBox.hidden = no.checked; tip.hidden = !first || !no.checked; err.textContent = ''; };
     yes.addEventListener('change', flip); no.addEventListener('change', flip); flip();
     return h('form', { novalidate: true, async onsubmit(e) {
       e.preventDefault();
@@ -193,12 +193,12 @@ legend{margin-bottom:6px;padding:0;font-size:14px;font-weight:600}
 
   /* ---------- メイン画面 ---------- */
   function head(right) {
-    return h('header', {}, h('div', {}, h('p', {}, S.academy), h('h1', {}, 'レッスン予約')), right);
+    return h('header', {}, h('div', {}, h('p', {}, S.academy), h('h1', {}, 'レッスン予約'), S.user && h('p', {}, S.user.name + ' さん')), right);
   }
 
   function render() {
     if (!S.user) return app.replaceChildren(head(), h('p', { class: 'note' }, '最初の1回だけ、お名前と通知の受け取り方を登録してください。次回からはすぐにカレンダーが開きます。'), form(true));
-    const edit = h('button', { class: 'link', onclick: () => sheet('登録情報', form(false)) }, '登録情報');
+    const edit = h('button', { class: 'link', onclick: () => sheet('名前・通知の変更', form(false)) }, '名前・通知を変更');
     if (!S.days) return app.replaceChildren(head(edit), h('p', {}, '登録ありがとうございます。教室で確認が済むと、ここから予約できるようになります。'), contactButton());
 
     const min = S.today.slice(0, 7);
@@ -219,8 +219,6 @@ legend{margin-bottom:6px;padding:0;font-size:14px;font-weight:600}
       calendar(until),
       !moving && h('p', { class: 'legend' }, (S.bookDays ? '予約はレッスンの' + S.bookDays + '日前まで、' : '予約と') + '振替・キャンセルは開始の直前までできます。'),
       h('p', { class: 'legend' }, '「残」は空席が少ない日、「満」は満席、「休」は教室の都合でお休みです。'),
-      !moving && !S.user.notify && h('p', { class: 'tip', style: 'margin:16px 0 10px' }, S.notice),
-      !moving && !S.user.notify && contactButton(),
     ].filter(Boolean));
   }
 
@@ -296,10 +294,10 @@ legend{margin-bottom:6px;padding:0;font-size:14px;font-weight:600}
     render();
     const b = S.bookings.find(x => x.id === r.id);
     sheet(title, b && h('p', {}, h('span', { class: 'when' }, when(b)), h('br'), mon(b.month) + 'の' + b.nth + '回目の予約です。'), after(r),
-      !S.user.notify && contactButton(), h('button', { class: 'btn main', onclick: close }, '閉じる'));
+      h('button', { class: 'btn main', onclick: close }, '閉じる'));
   }
   function after(r) {
-    return h('p', { class: 'tip' }, !S.user.notify ? S.notice : r.mailed ? S.user.email + ' に確認メールを送りました。' : '確認メールは送れませんでしたが、手続きは完了しています。');
+    return S.user.notify && h('p', { class: 'tip' }, r.mailed ? S.user.email + ' に確認メールを送りました。' : '確認メールは送れませんでしたが、手続きは完了しています。');
   }
 
   /* ---------- 予約の詳細 ---------- */
