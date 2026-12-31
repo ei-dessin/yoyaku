@@ -13,6 +13,9 @@ const CONFIG = {
 };
 /* ============================================ */
 </script>
+<link rel="preconnect" href="https://script.google.com">
+<link rel="preconnect" href="https://script.googleusercontent.com" crossorigin>
+<link rel="preload" as="script" href="https://static.line-scdn.net/liff/edge/2/sdk.js">
 <style>
 :root{color-scheme:light;--paper:#f4f5f4;--card:#fff;--ink:#26292d;--mid:#5f666d;--line:#d9dcdd;--faint:#a3a9ae;--blue:#1f6796;--wash:#e3eff6;--red:#ad3a2c}
 *{box-sizing:border-box}
@@ -76,6 +79,14 @@ legend{margin-bottom:6px;padding:0;font-size:14px;font-weight:600}
 .opt:has(input:checked){border-color:var(--blue);background:var(--wash)}
 .opt input{width:20px;height:20px;accent-color:var(--blue)}
 .err{color:var(--red);font-size:14px;font-weight:600}
+.fresh{margin:0 0 12px;font-size:13px;color:var(--mid)}
+.batch{margin:0 0 16px;border-color:var(--blue);background:var(--wash);color:var(--blue)}
+dialog h3{margin:0 0 6px;font-size:14px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+.chips button{min-width:46px;min-height:44px;padding:0 12px;border:1px solid var(--mid);border-radius:6px;background:var(--card);font-variant-numeric:tabular-nums}
+.chips button[aria-pressed=true]{border-color:var(--ink);background:var(--ink);color:#fff}
+.opt em{margin-left:auto;font-style:normal;font-size:13px;color:var(--mid)}
+.opt.off{color:var(--faint)}
 .staff{margin-bottom:16px;border-color:var(--blue);color:var(--blue)}
 .staffbar{margin:-16px -16px 16px;padding:14px 16px 6px;background:var(--ink);color:#fff}
 .staffbar p{margin:0;font-size:12px;opacity:.85}
@@ -100,7 +111,7 @@ legend{margin-bottom:6px;padding:0;font-size:14px;font-weight:600}
   'use strict';
   const W = ['日', '月', '火', '水', '木', '金', '土'];
   const app = document.getElementById('app'), dlg = document.getElementById('dlg');
-  let as = null, S = null, ym = '', moving = null, busy = false, lineName = '';
+  let as = null, S = null, ym = '', moving = null, busy = false, lineName = '', seq = 0, stale = '';
 
   /* ---------- 小さな道具 ---------- */
   function h(tag, attrs, ...kids) {
@@ -122,7 +133,9 @@ legend{margin-bottom:6px;padding:0;font-size:14px;font-weight:600}
   const own = (d, s) => S.bookings.find(b => b.date === d && (!s || b.start === s));
 
   /* ---------- 通信 ---------- */
+  let ready = Promise.resolve();
   async function realCall(action, payload) {
+    try { await ready; } catch (e) { return { ok: false, code: 'LIFF', message: 'LINEとの接続に失敗しました。LINEのメニューから開き直してください。' }; }
     const ctl = new AbortController();
     const timer = setTimeout(() => ctl.abort(), 45000);
     try {
@@ -141,17 +154,18 @@ legend{margin-bottom:6px;padding:0;font-size:14px;font-weight:600}
     if (busy) return null;
     payload = Object.assign(as ? { as } : {}, payload);
     busy = true;
+    seq++;
     const cover = h('div', { class: 'busy', role: 'status' }, action === 'init' || action === 'students' ? '読み込んでいます…' : '送信しています…');
     (dlg.open ? dlg : document.body).append(cover);
     let r = await call(action, payload);
     // 途中で通信が切れても、予約が入ったかどうかを最新の状態で見せる
-    if (!r.ok && ['book', 'cancel', 'reschedule', 'setLimit'].includes(action)) {
+    if (!r.ok && ['book', 'bookMany', 'cancel', 'reschedule', 'setLimit'].includes(action)) {
       const again = await call('init', as ? { as } : {});
       if (again.ok) S = again.data.state;
     }
     cover.remove();
     busy = false;
-    if (r.ok) { S = r.data.state; return r.data.result; }
+    if (r.ok) { S = r.data.state; stale = ''; save(); return r.data.result; }
     if (action === 'register' || action === 'addStudent') throw new Error(r.message);
     if (S) render();
     sheet('確認してください', h('p', {}, r.message), h('button', { class: 'btn main', onclick: action === 'init' ? () => location.reload() : close }, action === 'init' ? 'もう一度読み込む' : '閉じる'));
@@ -212,7 +226,7 @@ legend{margin-bottom:6px;padding:0;font-size:14px;font-weight:600}
     if (!S.days) return app.replaceChildren(head(edit), h('p', {}, '登録ありがとうございます。教室で確認が済むと、ここから予約できるようになります。'), contactButton());
 
     const min = S.today.slice(0, 7);
-    if (!ym) ym = min;
+    if (!ym || ym < min) ym = min;
     const until = moving ? moving.until : S.bookUntil;
     const max = until.slice(0, 7);
     if (ym > max) ym = max;
@@ -220,6 +234,7 @@ legend{margin-bottom:6px;padding:0;font-size:14px;font-weight:600}
     app.replaceChildren(...[
       as ? staffBar() : head(edit),
       S.admin && h('button', { class: 'btn staff', onclick: openStudents }, '教室用：生徒の予約を入れる'),
+      stale && h('p', { class: 'fresh', role: 'status' }, stale),
       moving && h('div', { class: 'move', role: 'status' }, h('div', {}, when(moving) + ' の振替先を選んでください。' + day(until) + 'まで選べます。'),
         h('button', { onclick() { moving = null; render(); } }, 'やめる')),
       h('div', { class: 'nav' },
@@ -227,6 +242,7 @@ legend{margin-bottom:6px;padding:0;font-size:14px;font-weight:600}
         h('h2', {}, Number(ym.slice(0, 4)) + '年' + mon(ym)),
         h('button', { 'aria-label': '次の月', disabled: ym >= max, onclick() { ym = addM(ym, 1); render(); } }, '›')),
       ...(moving ? [] : quota()),
+      !moving && canBatch() && h('button', { class: 'btn batch', onclick: () => batch() }, S.usual ? 'いつもの曜日・時間でまとめて予約' : '同じ曜日・時間でまとめて予約'),
       calendar(until),
       !moving && as && h('p', { class: 'legend' }, '教室用では、締切を過ぎた当日・翌日の枠にも予約できます。満席と休みの枠には入れられません。'),
       !moving && !as && h('p', { class: 'legend' }, (S.bookDays ? '予約はレッスンの' + S.bookDays + '日前まで、' : '予約と') + '振替・キャンセルは開始の直前までできます。'),
@@ -321,11 +337,58 @@ legend{margin-bottom:6px;padding:0;font-size:14px;font-weight:600}
     return h('div', { class: 'cal' }, cells);
   }
 
+  /* ---------- 同じ曜日・時間でまとめて予約 ---------- */
+  const monthDays = () => Object.keys(S.days).filter(d => d.slice(0, 7) === ym && d <= S.bookUntil).sort();
+  const free = (d, s) => s.status === 'open' && !s.late && !own(d, s.start);
+  const remain = () => S.limit - S.bookings.filter(b => b.month === ym).length;
+  const canBatch = () => remain() > 1 && monthDays().some(d => S.days[d].some(s => free(d, s)));
+
+  function batch(dw, st) {
+    const left = remain(), days = monthDays(), week = d => Math.ceil(Number(d.slice(8)) / 7);
+    const dows = [1, 2, 3, 4, 5, 6, 0].filter(w => days.some(d => dow(d) === w && S.days[d].some(s => free(d, s))));
+    if (!dows.length) return;
+    const u = S.usual;
+    if (!dows.includes(dw)) { dw = u && dows.includes(u.dow) ? u.dow : dows[0]; st = u && u.dow === dw ? u.start : st; }
+    const times = [...new Set(days.filter(d => dow(d) === dw).flatMap(d => S.days[d].filter(s => free(d, s)).map(s => s.start)))].sort();
+    if (!times.includes(st)) st = times[0];
+    const rows = days.filter(d => dow(d) === dw).map(d => ({ d, s: S.days[d].find(s => s.start === st) })).filter(r => r.s);
+    const ok = rows.filter(r => free(r.d, r.s)).map(r => r.d);
+    // 前回選んだ週を優先し、休みや満席で足りない分は早い日から補う
+    const like = u && u.dow === dw && u.start === st ? ok.filter(d => u.weeks.includes(week(d))) : [];
+    const want = like.length ? Math.min(left, u.weeks.length) : left;
+    const on = new Set([...like, ...ok.filter(d => !like.includes(d))].slice(0, want));
+    const msg = h('p', { class: 'note', role: 'status' });
+    const go = h('button', { class: 'btn main', async onclick() {
+      const r = await run('bookMany', { dates: [...on], start: st });
+      if (r) batchDone(r);
+    } });
+    const draw = () => { go.textContent = on.size ? '選んだ' + on.size + '日を予約する' : '日を選んでください'; go.disabled = !on.size; msg.textContent = mon(ym) + 'はあと' + left + '回予約できます。'; };
+    const chips = (list, cur, label, pickOne) => h('div', { class: 'chips' }, list.map(v => h('button', { type: 'button', 'aria-pressed': String(v === cur), onclick: () => pickOne(v) }, label(v))));
+    sheet(mon(ym) + 'をまとめて予約', h('h3', {}, '曜日'), chips(dows, dw, w => W[w], w => batch(w, st)),
+      h('h3', {}, '時間'), chips(times, st, t => t + '〜', t => batch(dw, t)), h('h3', {}, '予約する日'),
+      rows.map(({ d, s }) => {
+        const can = free(d, s);
+        const c = h('input', { type: 'checkbox', checked: on.has(d), disabled: !can, onchange() {
+          if (c.checked && on.size >= left) { c.checked = false; msg.textContent = 'あと' + left + '回までです。ほかの日を外してから選んでください。'; return; }
+          c.checked ? on.add(d) : on.delete(d); draw();
+        } });
+        const b = own(d, s.start);
+        return h('label', { class: 'opt' + (can ? '' : ' off') }, c, h('span', {}, day(d)), h('em', {}, b ? '予約済み' : s.status === 'closed' ? '休み' : s.status === 'full' ? '満席' : s.late ? '受付終了' : '残り' + s.left + '席'));
+      }), msg, go, h('button', { class: 'btn', onclick: close }, '閉じる'));
+    draw();
+  }
+
+  function batchDone(r) {
+    render();
+    const list = S.bookings.filter(b => r.ids.includes(b.id));
+    sheet(list.length + '件の予約が完了しました', h('p', { class: 'when' }, list.flatMap((b, i) => [i ? h('br') : null, when(b)])),
+      r.failed.length > 0 && h('div', { class: 'err' }, h('p', {}, '次の日は予約できませんでした。'), r.failed.map(f => h('p', {}, day(f.date) + '：' + f.message))),
+      after(r), h('button', { class: 'btn main', onclick: close }, '閉じる'));
+  }
+
   /* ---------- 日付をタップ ---------- */
   function pick(d, slots, open, mine) {
     if (mine && !moving && !open.length) return detail(mine);
-    // 1日1コマだけの日は、時間を選ばずにそのまま予約する
-    if (!mine && slots.length === 1) return choose(d, slots[0]);
     const full = !moving && S.bookings.filter(b => b.month === d.slice(0, 7)).length >= S.limit;
     sheet(day(d), h('p', {}, moving ? '振替先の時間を選んでください。' : full ? mon(d) + 'の予約は' + S.limit + '回すべて入っています。日を変えたいときは振替をお使いください。' : '時間をタップすると予約できます。'),
       slots.map(s => {
@@ -390,19 +453,44 @@ legend{margin-bottom:6px;padding:0;font-size:14px;font-weight:600}
       document.head.append(h('script', { src: 'https://static.line-scdn.net/liff/edge/2/sdk.js', onload: ok, onerror: ng }));
     });
   }
-  (async function start() {
+  // 前回の画面をこのスマホに覚えておき、開いた直後に表示する。予約の確定時は必ず最新の空きを確かめる
+  const KEY = 'ei-yoyaku', inLine = /\bLine\//i.test(navigator.userAgent);
+  function save() {
+    if (as || !inLine) return;
+    try { localStorage.setItem(KEY, JSON.stringify({ t: Date.now(), state: S })); } catch (e) { /* 保存できなくても使える */ }
+  }
+  function restore() {
+    if (!inLine) return null;
     try {
-      if (!window.DEMO_CALL) {
-        await loadLiff();
-        await liff.init({ liffId: CONFIG.LIFF_ID });
-        if (!liff.isLoggedIn()) return liff.login({ redirectUri: location.href });
-        lineName = (await liff.getProfile().catch(() => ({}))).displayName || '';
-      }
-      if (await run('init')) render();
-    } catch (e) {
-      console.error(e);
-      app.replaceChildren(h('p', {}, 'LINEとの接続に失敗しました。LINEのメニューから開き直してください。'), h('button', { class: 'btn main', onclick: () => location.reload() }, 'もう一度読み込む'));
-    }
+      const c = JSON.parse(localStorage.getItem(KEY));
+      if (!c || !c.state.days || Date.now() - c.t > 7 * 864e5) return null;
+      const today = new Date(Date.now() + 9 * 36e5).toISOString().slice(0, 10);
+      Object.keys(c.state.days).forEach(d => { if (d < today) delete c.state.days[d]; });
+      c.state.today = today;
+      return c.state.bookUntil >= today ? c.state : null;
+    } catch (e) { return null; }
+  }
+  async function connect() {
+    await loadLiff();
+    await liff.init({ liffId: CONFIG.LIFF_ID });
+    if (!liff.isLoggedIn()) { liff.login({ redirectUri: location.href }); await new Promise(() => {}); }
+    liff.getProfile().then(p => {
+      lineName = p.displayName || '';
+      const box = S && !S.user && app.querySelector('[name=name]');
+      if (box && !box.value) box.value = lineName;
+    }).catch(() => {});
+  }
+  async function refresh() {
+    const my = seq;
+    const r = await call('init', {});
+    if (seq !== my || as) return; // その間に予約などの操作をしていたら、そちらの結果を使う
+    if (r.ok) { S = r.data.state; stale = ''; save(); } else stale = '最新の空き状況を確認できませんでした。開き直してください。';
+    render();
+  }
+  (async function start() {
+    if (!window.DEMO_CALL) { ready = connect(); ready.catch(e => console.error(e)); }
+    const old = window.DEMO_CALL ? null : restore();
+    if (old) { S = old; stale = '最新の空き状況を確認しています…'; render(); refresh(); } else if (await run('init')) render();
   })();
 })();
 </script>
